@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { CONFIG } from './config.js'
 import { createFence } from './fence.js'
+import { createHouse } from './house.js'
 import { createLighting } from './lighting.js'
 import { createPhysics } from './physics.js'
 import { createPlayer } from './player.js'
@@ -31,8 +32,11 @@ const camera = new THREE.PerspectiveCamera(
 const physics = createPhysics()
 const terrain = createTerrain(scene, physics)
 const fence = createFence(scene, physics)
+const house = createHouse(scene, physics)
+const colliders = fence.colliders.concat(house.colliders)
 const lighting = createLighting(scene, renderer)
-const player = createPlayer(scene, camera, fence.colliders)
+house.setMode(lighting.current().id)
+const player = createPlayer(scene, camera, colliders)
 const snowflakes = createSnowflakes(scene, camera)
 
 const ui = createUI({
@@ -40,7 +44,9 @@ const ui = createUI({
     snowflakes.setEnabled(enabled)
   },
   onCycleTime() {
-    return lighting.cycle()
+    const mode = lighting.cycle()
+    house.setMode(mode.id)
+    return mode
   },
   onReset() {
     reset()
@@ -54,9 +60,11 @@ const snowballs = createSnowballs({
   camera,
   domElement: renderer.domElement,
   ground: terrain.mesh,
-  colliders: fence.colliders,
+  colliders,
   getPlayer: () => player.state,
   isBlocked: () => ui.isHelpOpen(),
+  showBallMenu: ui.showBallMenu,
+  closeBallMenu: ui.closeBallMenu,
 })
 player.setRollingBallGetter(() => snowballs.rollingBall())
 
@@ -64,7 +72,9 @@ function reset() {
   snowballs.clear()
   player.reset()
   snowflakes.setEnabled(CONFIG.snowflakes.enabled)
-  ui.applyDefaults(lighting.reset())
+  const mode = lighting.reset()
+  house.setMode(mode.id)
+  ui.applyDefaults(mode)
 }
 
 window.addEventListener('resize', () => {

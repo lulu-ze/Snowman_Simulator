@@ -32,6 +32,7 @@ export function createPlayer(scene, camera, colliders) {
     }),
   )
   shadow.renderOrder = 2
+  shadow.raycast = () => {}
   scene.add(shadow)
 
   const keys = new Set()
@@ -277,7 +278,12 @@ function separateFromBalls(state, balls) {
   for (let pass = 0; pass < cfg.collisionIterations; pass += 1) {
     for (let i = 0; i < balls.length; i += 1) {
       const ball = balls[i]
+      if (ball.held || ball.dying || !ball.body.world) continue
       const body = ball.body
+      if (ball.fixed) {
+        separateFromFixed(state, ball)
+        continue
+      }
       const y0 = state.y + cfg.radius
       const y1 = state.y + cfg.height - cfg.radius
       const closestY = clamp(body.position.y, y0, y1)
@@ -317,6 +323,22 @@ function separateFromBalls(state, balls) {
       body.updateAABB()
     }
   }
+}
+
+function separateFromFixed(state, ball) {
+  const cfg = CONFIG.player
+  const body = ball.body
+  const y0 = state.y + cfg.radius
+  const y1 = state.y + cfg.height - cfg.radius
+  const closestY = clamp(body.position.y, y0, y1)
+  const dx = state.x - body.position.x
+  const dy = closestY - body.position.y
+  const dz = state.z - body.position.z
+  const dist = Math.hypot(dx, dy, dz) || 1e-6
+  const overlap = cfg.radius + ball.radius - dist
+  if (overlap <= 0) return
+  state.x += (dx / dist) * overlap
+  state.z += (dz / dist) * overlap
 }
 
 function closestSegments(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) {
