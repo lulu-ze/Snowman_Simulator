@@ -67,6 +67,8 @@ export const CONFIG = {
     radius: 0.38,
     mass: 72,
     walkSpeed: 5,
+    // Camera travel while no ball is being rolled.
+    freeWalkSpeed: 9,
     turnSpeed: 1.65,
     // How far behind the snowball the walker stands while rolling it.
     rollGap: 0.55,
@@ -105,12 +107,36 @@ export const CONFIG = {
     catchup: 6,
     coastDelayMs: 70,
     coastStrength: 4.2,
+    outlineColor: '#f4e3a3',
+    outlineScale: 1.085,
+    // How far the upper ball sinks into the lower one, as a fraction of the smaller radius.
+    stackOverlap: 0.55,
+    holdDistance: 6.5,
+    liftMs: 280,
+    dropMs: 420,
+    squashScaleY: 0.36,
+    squashScaleXZ: 1.18,
+    squashSeconds: 0.45,
+    destroyPause: 3,
+    fadeSeconds: 1.2,
     linearDamping: 0.42,
     angularDamping: 0.4,
     sleepSpeedLimit: 0.08,
     sleepTimeLimit: 0.35,
     roughness: 0.78,
     metalness: 0,
+  },
+
+  decor: {
+    carrot: '#e8873a',
+    button: '#1b1b1b',
+    scarf: '#c4473c',
+    hat: '#1a1a1a',
+    band: '#3a2a2a',
+    banana: '#f2c534',
+    bananaInner: '#f6e6a4',
+    bananaTip: '#7a5528',
+    bananaStem: '#6a8a38',
   },
 
   // live movement, startup count and texture size
@@ -244,14 +270,59 @@ export const CONFIG = {
     wood: '#b9855c',
   },
 
+  // startup mesh, live glow because setMode reads these
+  house: {
+    x: 2.8,
+    z: 9.2,
+    yaw: 0,
+    width: 5.2,
+    depth: 4.05,
+    wallHeight: 2.4,
+    roofRise: 1.75,
+    porchDepth: 1.4,
+    stone: '#8d8478',
+    trim: '#3e342c',
+    wood: '#7a5340',
+    snow: '#f4f8fc',
+    windowGlow: '#ffb15a',
+    bulbGlow: '#ffc27a',
+    windowIntensity: 3.2,
+    bulbIntensity: 2.8,
+    interiorLight: 5.5,
+    bulbLight: 0.85,
+    // Which parts are lit. Morning and day stay dark.
+    lights: {
+      morning: { windows: false, bulbs: false },
+      day: { windows: false, bulbs: false },
+      evening: { windows: true, bulbs: true },
+      night: { windows: false, bulbs: true },
+    },
+  },
+
+  // startup mesh; bulbs follow the cottage outdoor lights
+  tree: {
+    x: -6.2,
+    z: 7.2,
+    height: 4.9,
+    foliage: '#2f6b46',
+    foliageLight: '#3e8058',
+    trunk: '#6a4532',
+    snow: '#f4f8fc',
+    baubles: ['#c4473c', '#e2b15c', '#f3efe4', '#3f6f8c'],
+    star: '#f3d48a',
+    bulbGlow: '#ffc27a',
+    bulbIntensity: 3.6,
+    light: 1.7,
+  },
+
   help: {
     title: 'How to play',
     close: 'Close',
     lines: [
       'Hold the left mouse button on the snow and a small snowball appears. Roll it in the direction the mouse moves. It grows slowly as you keep rolling, up to a limit, and eases to a stop when the mouse stops.',
-      'Drag a snowball that is already there to keep rolling it. Bigger balls are heavier, so they lag behind the cursor and shove smaller ones.',
+      'Drag a snowball that is already there to keep rolling it. Bigger balls are heavier, so they lag behind the cursor and shove smaller ones. A new snowball appears as the mouse moves, not on the click itself. Right-click a snowball for Grab, Fix on this spot, Destroy, or Decorate. Decorate opens the style list. Classic puts a hat, two button eyes, a carrot nose, and one scarf on the top ball. Banana puts a banana peel there instead of the hat, with the same eyes and nose. Both roll with the ball. Destroy flattens a snowman too, with every ball piled on the same spot. A grabbed ball follows the cursor, and a left-click on the snow sets it down. A grabbed ball can be combined onto another ball to start a snowman.',
       'W and S, or the up and down arrows, walk forward and back. A and D, or the left and right arrows, step sideways. Q and E turn. Scroll the mouse wheel to move the camera closer or farther. Until you roll a ball, you walk through the fence and other snowballs. While you roll, you walk with the ball and do not step backward. Uphill is slow and downhill is much faster.',
-      'The panel toggles falling snow, steps through morning, day, evening, and night, resets the field, and switches sound and music. Sound and music do not play anything yet.',
+      'The panel toggles falling snow, steps through morning, day, evening, and night, resets the field, and switches sound and music. Sound and music do not play anything yet. The cottage windows glow in the evening. The outdoor bulbs, including the tree, glow in the evening and at night.',
     ],
   },
 }

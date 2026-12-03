@@ -35,7 +35,52 @@ export function createUI({ onToggleSnow, onCycleTime, onReset }) {
   card.appendChild(closeButton)
   help.appendChild(card)
 
-  document.body.append(panel, help)
+  const ballMenu = document.createElement('div')
+  ballMenu.id = 'ball-menu'
+  ballMenu.addEventListener('contextmenu', (event) => event.preventDefault())
+  ballMenu.addEventListener('pointerdown', (event) => event.stopPropagation())
+  document.body.append(panel, help, ballMenu)
+
+  let onBallAction = () => {}
+
+  function closeBallMenu() {
+    ballMenu.classList.remove('open')
+    ballMenu.replaceChildren()
+  }
+
+  function showBallMenu(x, y, actions, onPick) {
+    closeBallMenu()
+    if (!actions.length) return
+    onBallAction = onPick
+    for (const action of actions) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.textContent = action.label
+      button.addEventListener('click', (event) => {
+        event.stopPropagation()
+        const pick = onBallAction
+        closeBallMenu()
+        pick(action.id)
+      })
+      ballMenu.appendChild(button)
+    }
+    ballMenu.classList.add('open')
+    ballMenu.style.left = `${x}px`
+    ballMenu.style.top = `${y}px`
+    const bounds = ballMenu.getBoundingClientRect()
+    if (bounds.right > window.innerWidth - 8) {
+      ballMenu.style.left = `${Math.max(8, x - bounds.width)}px`
+    }
+    if (bounds.bottom > window.innerHeight - 8) {
+      ballMenu.style.top = `${Math.max(8, y - bounds.height)}px`
+    }
+  }
+
+  window.addEventListener('pointerdown', (event) => {
+    if (!ballMenu.classList.contains('open')) return
+    if (ballMenu.contains(event.target)) return
+    closeBallMenu()
+  })
 
   function paint() {
     snowButton.textContent = `Snowflakes: ${snow ? 'On' : 'Off'}`
@@ -100,9 +145,13 @@ export function createUI({ onToggleSnow, onCycleTime, onReset }) {
       sound = CONFIG.audio.sound
       music = CONFIG.audio.music
       helpOpen = false
+      closeBallMenu()
       setTime(mode)
       paint()
     },
+    showBallMenu,
+    closeBallMenu,
+    isPopupOpen: () => ballMenu.classList.contains('open'),
   }
 }
 
