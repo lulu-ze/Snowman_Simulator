@@ -151,6 +151,7 @@ export function createUI({ onToggleSnow, onCycleTime, onReset }) {
     },
     showBallMenu,
     closeBallMenu,
+    isPopupOpen: () => ballMenu.classList.contains('open'),
   }
 }
 

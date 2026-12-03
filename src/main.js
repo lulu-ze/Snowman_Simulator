@@ -8,6 +8,7 @@ import { createPlayer } from './player.js'
 import { createSnowballs } from './snowballs.js'
 import { createSnowflakes } from './snowflakes.js'
 import { createTerrain } from './terrain.js'
+import { createTree } from './tree.js'
 import { createUI } from './ui.js'
 
 const app = document.querySelector('#app')
@@ -33,9 +34,11 @@ const physics = createPhysics()
 const terrain = createTerrain(scene, physics)
 const fence = createFence(scene, physics)
 const house = createHouse(scene, physics)
-const colliders = fence.colliders.concat(house.colliders)
+const tree = createTree(scene, physics)
+const colliders = fence.colliders.concat(house.colliders, tree.colliders)
 const lighting = createLighting(scene, renderer)
 house.setMode(lighting.current().id)
+tree.setMode(lighting.current().id)
 const player = createPlayer(scene, camera, colliders)
 const snowflakes = createSnowflakes(scene, camera)
 
@@ -46,6 +49,7 @@ const ui = createUI({
   onCycleTime() {
     const mode = lighting.cycle()
     house.setMode(mode.id)
+    tree.setMode(mode.id)
     return mode
   },
   onReset() {
@@ -65,6 +69,7 @@ const snowballs = createSnowballs({
   isBlocked: () => ui.isHelpOpen(),
   showBallMenu: ui.showBallMenu,
   closeBallMenu: ui.closeBallMenu,
+  isPopupOpen: ui.isPopupOpen,
 })
 player.setRollingBallGetter(() => snowballs.rollingBall())
 
@@ -74,6 +79,7 @@ function reset() {
   snowflakes.setEnabled(CONFIG.snowflakes.enabled)
   const mode = lighting.reset()
   house.setMode(mode.id)
+  tree.setMode(mode.id)
   ui.applyDefaults(mode)
 }
 

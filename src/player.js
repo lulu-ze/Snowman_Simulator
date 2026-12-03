@@ -159,8 +159,8 @@ function walk(state, keys, dt) {
   if (length < 1e-6) return
   moveX /= length
   moveZ /= length
-  state.x += moveX * CONFIG.player.walkSpeed * dt
-  state.z += moveZ * CONFIG.player.walkSpeed * dt
+  state.x += moveX * CONFIG.player.freeWalkSpeed * dt
+  state.z += moveZ * CONFIG.player.freeWalkSpeed * dt
 }
 
 function followRoll(state, ball, dt) {

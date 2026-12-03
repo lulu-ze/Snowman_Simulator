@@ -67,6 +67,8 @@ export const CONFIG = {
     radius: 0.38,
     mass: 72,
     walkSpeed: 5,
+    // Camera travel while no ball is being rolled.
+    freeWalkSpeed: 9,
     turnSpeed: 1.65,
     // How far behind the snowball the walker stands while rolling it.
     rollGap: 0.55,
@@ -123,6 +125,18 @@ export const CONFIG = {
     sleepTimeLimit: 0.35,
     roughness: 0.78,
     metalness: 0,
+  },
+
+  decor: {
+    carrot: '#e8873a',
+    button: '#1b1b1b',
+    scarf: '#c4473c',
+    hat: '#1a1a1a',
+    band: '#3a2a2a',
+    banana: '#f2c534',
+    bananaInner: '#f6e6a4',
+    bananaTip: '#7a5528',
+    bananaStem: '#6a8a38',
   },
 
   // live movement, startup count and texture size
@@ -285,14 +299,30 @@ export const CONFIG = {
     },
   },
 
+  // startup mesh; bulbs follow the cottage outdoor lights
+  tree: {
+    x: -6.2,
+    z: 7.2,
+    height: 4.9,
+    foliage: '#2f6b46',
+    foliageLight: '#3e8058',
+    trunk: '#6a4532',
+    snow: '#f4f8fc',
+    baubles: ['#c4473c', '#e2b15c', '#f3efe4', '#3f6f8c'],
+    star: '#f3d48a',
+    bulbGlow: '#ffc27a',
+    bulbIntensity: 3.6,
+    light: 1.7,
+  },
+
   help: {
     title: 'How to play',
     close: 'Close',
     lines: [
       'Hold the left mouse button on the snow and a small snowball appears. Roll it in the direction the mouse moves. It grows slowly as you keep rolling, up to a limit, and eases to a stop when the mouse stops.',
-      'Drag a snowball that is already there to keep rolling it. Bigger balls are heavier, so they lag behind the cursor and shove smaller ones. Right-click a snowball for Grab, Fix on this spot, Destroy, or Decorate. Destroy flattens a snowman too, with every ball piled on the same spot. A grabbed ball follows the cursor, and a left-click on the snow sets it down. A grabbed ball can be combined onto another ball to start a snowman.',
+      'Drag a snowball that is already there to keep rolling it. Bigger balls are heavier, so they lag behind the cursor and shove smaller ones. A new snowball appears as the mouse moves, not on the click itself. Right-click a snowball for Grab, Fix on this spot, Destroy, or Decorate. Decorate opens the style list. Classic puts a hat, two button eyes, a carrot nose, and one scarf on the top ball. Banana puts a banana peel there instead of the hat, with the same eyes and nose. Both roll with the ball. Destroy flattens a snowman too, with every ball piled on the same spot. A grabbed ball follows the cursor, and a left-click on the snow sets it down. A grabbed ball can be combined onto another ball to start a snowman.',
       'W and S, or the up and down arrows, walk forward and back. A and D, or the left and right arrows, step sideways. Q and E turn. Scroll the mouse wheel to move the camera closer or farther. Until you roll a ball, you walk through the fence and other snowballs. While you roll, you walk with the ball and do not step backward. Uphill is slow and downhill is much faster.',
-      'The panel toggles falling snow, steps through morning, day, evening, and night, resets the field, and switches sound and music. Sound and music do not play anything yet. The cottage windows glow in the evening. The outdoor bulbs glow in the evening and at night.',
+      'The panel toggles falling snow, steps through morning, day, evening, and night, resets the field, and switches sound and music. Sound and music do not play anything yet. The cottage windows glow in the evening. The outdoor bulbs, including the tree, glow in the evening and at night.',
     ],
   },
 }

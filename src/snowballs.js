@@ -6,6 +6,20 @@ import { terrainHeight } from './terrain.js'
 
 const followForce = new Vec3()
 const followPoint = new Vec3()
+const decorUp = new THREE.Vector3(0, 1, 0)
+const decorYaw = new THREE.Quaternion()
+const hatBrimGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.06, 24)
+const hatCrownGeo = new THREE.CylinderGeometry(0.32, 0.36, 0.52, 20)
+const hatBandGeo = new THREE.CylinderGeometry(0.375, 0.375, 0.08, 20)
+const carrotGeo = new THREE.ConeGeometry(0.13, 0.62, 14)
+const buttonGeo = new THREE.SphereGeometry(0.11, 16, 12)
+const scarfRingGeo = new THREE.TorusGeometry(1.04, 0.085, 10, 28)
+const scarfTailGeo = new THREE.CapsuleGeometry(0.075, 0.34, 4, 8)
+const bananaPeelGeo = createBananaPeelGeometry()
+const bananaStemGeo = new THREE.CylinderGeometry(0.04, 0.06, 0.3, 8)
+const bananaKnotGeo = new THREE.SphereGeometry(0.13, 14, 10)
+const decorOut = new THREE.Vector3()
+const bananaPeelAngles = [1.05, 2.09, 4.19, 5.23]
 
 export function createSnowballs({
   scene,
@@ -18,6 +32,7 @@ export function createSnowballs({
   isBlocked,
   showBallMenu,
   closeBallMenu,
+  isPopupOpen,
 }) {
   const list = []
   const raycaster = new THREE.Raycaster()
@@ -42,6 +57,8 @@ export function createSnowballs({
   let lastGround = null
   let cursorX = 0
   let cursorY = 0
+  let menuX = 0
+  let menuY = 0
   const holdPoint = new THREE.Vector3()
 
   function massForRadius(radius) {
@@ -170,7 +187,7 @@ export function createSnowballs({
 
   function heldUnderCursor() {
     if (!held) return null
-    return raycaster.intersectObject(held.mesh, false)[0] ? held : null
+    return raycaster.intersectObject(held.mesh, true)[0] ? held : null
   }
 
   function pickBall() {
@@ -181,12 +198,15 @@ export function createSnowballs({
       meshes.push(ball.mesh)
     }
     if (!meshes.length) return null
-    const hit = raycaster.intersectObjects(meshes, false)[0]
-    return hit ? hit.object.userData.ball : null
+    const hit = raycaster.intersectObjects(meshes, true)[0]
+    if (!hit) return null
+    let object = hit.object
+    while (object && !object.userData.ball) object = object.parent
+    return object ? object.userData.ball : null
   }
 
   function onPointerDown(event) {
-    if (event.button !== 0 || isBlocked()) return
+    if (event.button !== 0 || isBlocked() || isPopupOpen()) return
     aim(event)
     if (held) {
       const spot = groundPoint()
@@ -211,12 +231,6 @@ export function createSnowballs({
       active.body.wakeUp()
       return
     }
-    const placed = placement(groundHit.point.x, groundHit.point.z, CONFIG.snowball.minRadius)
-    if (placed) {
-      active = spawn(placed.x, placed.z)
-      lastGround = placed
-      return
-    }
     active = null
     lastGround = { x: groundHit.point.x, z: groundHit.point.z }
   }
@@ -234,6 +248,7 @@ export function createSnowballs({
     const z = hit.point.z
 
     if (!active) {
+      if (Math.hypot(x - lastGround.x, z - lastGround.z) < 0.03) return
       const placed = placement(x, z, CONFIG.snowball.minRadius)
       if (!placed) {
         lastGround = { x, z }
@@ -331,12 +346,14 @@ export function createSnowballs({
       return
     }
     aim(event)
+    menuX = event.clientX
+    menuY = event.clientY
     const ball = pickBall() || heldUnderCursor()
     if (!ball) {
       closeBallMenu()
       return
     }
-    showBallMenu(event.clientX, event.clientY, actionsFor(ball), (id) => runAction(id, ball))
+    showBallMenu(menuX, menuY, actionsFor(ball), (id) => runAction(id, ball))
   }
 
   function actionsFor(ball) {
@@ -370,6 +387,15 @@ export function createSnowballs({
     if (id === 'fix') fixInPlace(ball)
     if (id === 'destroy') destroyBall(ball)
     if (id === 'combine') combine(ball)
+    if (id === 'decorate') {
+      showBallMenu(menuX, menuY, [
+        { id: 'classic', label: 'Classic' },
+        { id: 'banana', label: 'Banana' },
+      ], (style) => {
+        if (style === 'classic') decorateClassic(ball)
+        if (style === 'banana') decorateBanana(ball)
+      })
+    }
   }
 
   function setHover(ball) {
@@ -422,6 +448,8 @@ export function createSnowballs({
     if (active === ball) endDrag()
     if (ball.body.world) physics.world.removeBody(ball.body)
     ball.dying = { squash: 0, wait: 0, fade: 0, draped: false }
+    const pieces = bakeSquashPieces(ball)
+    clearDecor(ball)
     ball.mesh.quaternion.identity()
     ball.mesh.scale.set(ball.radius, ball.radius, ball.radius)
     ball.mesh.updateMatrix()
@@ -432,11 +460,131 @@ export function createSnowballs({
     ball.mesh.geometry = draped
     ball.mesh.position.set(0, 0, 0)
     ball.mesh.scale.set(1, 1, 1)
+    ball.mesh.quaternion.identity()
     ball.mesh.updateMatrix()
+    ball.squashPieces = pieces
+    for (let i = 0; i < pieces.length; i += 1) ball.mesh.add(pieces[i].mesh)
     ball.outline.visible = false
     const fading = ball.mesh.material.clone()
     fading.transparent = true
     ball.mesh.material = fading
+  }
+
+  function decorateClassic(ball) {
+    const started = beginDecor(ball)
+    if (!started) return
+    const { target, decor } = started
+    const cfg = CONFIG.decor
+    const hat = new THREE.MeshStandardMaterial({ color: cfg.hat, roughness: 0.74 })
+    const band = new THREE.MeshStandardMaterial({ color: cfg.band, roughness: 0.62 })
+    const scarf = new THREE.MeshStandardMaterial({ color: cfg.scarf, roughness: 0.78 })
+    const brimLift = 0.012
+    const brim = meshAt(hatBrimGeo, hat, 0, 1 + 0.03 + brimLift, 0)
+    const crown = meshAt(hatCrownGeo, hat, 0, 1 + 0.06 + brimLift + 0.26, 0)
+    const hatBand = meshAt(hatBandGeo, band, 0, 1 + 0.06 + brimLift + 0.04, 0)
+    const wrap = meshAt(scarfRingGeo, scarf, 0, -0.4, 0)
+    wrap.rotation.x = Math.PI / 2
+    const tail = meshAt(scarfTailGeo, scarf, 0, -0.64, 1.08)
+    decor.add(brim, crown, hatBand, wrap, tail)
+    addFace(decor)
+    finishDecor(target, decor)
+  }
+
+  function decorateBanana(ball) {
+    const started = beginDecor(ball)
+    if (!started) return
+    const { target, decor } = started
+    const cfg = CONFIG.decor
+    const peel = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.52,
+      side: THREE.DoubleSide,
+    })
+    const yellow = new THREE.MeshStandardMaterial({ color: cfg.banana, roughness: 0.5 })
+    const stemMat = new THREE.MeshStandardMaterial({ color: cfg.bananaStem, roughness: 0.7 })
+    const knot = meshAt(bananaKnotGeo, yellow, 0, 1.18, 0)
+    knot.scale.set(1, 0.55, 1)
+    const stem = meshAt(bananaStemGeo, stemMat, 0.06, 1.32, 0)
+    stem.rotation.z = 0.65
+    decor.add(knot, stem)
+    for (let i = 0; i < bananaPeelAngles.length; i += 1) {
+      const flap = new THREE.Mesh(bananaPeelGeo, peel)
+      flap.rotation.y = bananaPeelAngles[i]
+      flap.castShadow = true
+      decor.add(flap)
+    }
+    addFace(decor)
+    finishDecor(target, decor)
+  }
+
+  function beginDecor(ball) {
+    const parts = ball.figure ? ball.figure.parts : [ball]
+    const target = ball.figure ? highest(ball.figure) : ball
+    if (!target || target.dying) return null
+    for (let i = 0; i < parts.length; i += 1) {
+      if (parts[i] !== target) clearDecor(parts[i])
+    }
+    clearDecor(target)
+    const decor = new THREE.Group()
+    const player = getPlayer()
+    const dx = player.x - target.mesh.position.x
+    const dz = player.z - target.mesh.position.z
+    decor.userData.yaw = Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : 0
+    return { target, decor }
+  }
+
+  function addFace(decor) {
+    const cfg = CONFIG.decor
+    const carrot = new THREE.MeshStandardMaterial({ color: cfg.carrot, roughness: 0.52 })
+    const button = new THREE.MeshStandardMaterial({ color: cfg.button, roughness: 0.4 })
+    const leftEye = meshAt(buttonGeo, button, 0, 0, 0)
+    const rightEye = meshAt(buttonGeo, button, 0, 0, 0)
+    seatOnSurface(leftEye, -0.3, 0.34, 0.9, 0.11)
+    seatOnSurface(rightEye, 0.3, 0.34, 0.9, 0.11)
+    decor.add(carrotNose(carrot), leftEye, rightEye)
+  }
+
+  function finishDecor(target, decor) {
+    target.mesh.add(decor)
+    target.decor = decor
+    orientDecor(target)
+  }
+
+  function meshAt(geometry, material, x, y, z) {
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.position.set(x, y, z)
+    mesh.castShadow = true
+    return mesh
+  }
+
+  function seatOnSurface(mesh, x, y, z, gap) {
+    decorOut.set(x, y, z)
+    const length = decorOut.length() || 1
+    decorOut.multiplyScalar((1 + gap) / length)
+    mesh.position.copy(decorOut)
+  }
+
+  function carrotNose(material) {
+    const nose = new THREE.Mesh(carrotGeo, material)
+    nose.position.y = 0.31
+    nose.castShadow = true
+    const pivot = new THREE.Group()
+    pivot.add(nose)
+    decorOut.set(0, -0.2, 1).normalize()
+    pivot.quaternion.setFromUnitVectors(decorUp, decorOut)
+    pivot.position.copy(decorOut).multiplyScalar(1.02)
+    return pivot
+  }
+
+  function clearDecor(ball) {
+    if (!ball?.decor) return
+    ball.mesh.remove(ball.decor)
+    ball.decor = null
+  }
+
+  function orientDecor(ball) {
+    decorYaw.setFromAxisAngle(decorUp, ball.decor.userData.yaw)
+    ball.decor.quaternion.copy(ball.mesh.quaternion).invert().multiply(decorYaw)
   }
 
   function combine(base) {
@@ -486,32 +634,58 @@ export function createSnowballs({
     if (!ball.body.world) physics.world.addBody(ball.body)
   }
 
+  function bakeSquashPieces(ball) {
+    if (!ball.decor) return []
+    ball.mesh.updateMatrixWorld(true)
+    const pieces = []
+    ball.decor.traverse((obj) => {
+      if (!obj.isMesh) return
+      const geo = obj.geometry.clone()
+      geo.applyMatrix4(obj.matrixWorld)
+      const mat = obj.material.clone()
+      mat.transparent = true
+      const mesh = new THREE.Mesh(geo, mat)
+      mesh.castShadow = obj.castShadow
+      pieces.push({ mesh, base: new Float32Array(geo.attributes.position.array) })
+    })
+    return pieces
+  }
+
   function drape(ball, t) {
+    const spread = 1 + (CONFIG.snowball.squashScaleXZ - 1) * t
+    writeSquash(ball.mesh.geometry, ball.squashBase, ball, spread, t)
+    const pieces = ball.squashPieces
+    if (!pieces) return
+    for (let i = 0; i < pieces.length; i += 1) {
+      writeSquash(pieces[i].mesh.geometry, pieces[i].base, ball, spread, t)
+    }
+  }
+
+  function writeSquash(geometry, base, ball, spread, t) {
     const cfg = CONFIG.snowball
-    const spread = 1 + (cfg.squashScaleXZ - 1) * t
-    const base = ball.squashBase
-    const attr = ball.mesh.geometry.attributes.position
+    const attr = geometry.attributes.position
     const arr = attr.array
     const ax = ball.anchor.x
     const ay = ball.anchor.y
     const az = ball.anchor.z
     const bottom = ay - ball.radius
     const span = ball.radius * 2
+    const flat = span * cfg.squashScaleY
     for (let i = 0; i < arr.length; i += 3) {
       const ox = base[i]
       const oy = base[i + 1]
       const oz = base[i + 2]
       const x = ax + (ox - ax) * spread
       const z = az + (oz - az) * spread
-      const rel = clamp((oy - bottom) / span, 0, 1)
-      const settled = terrainHeight(x, z) - 0.02 + rel * span * cfg.squashScaleY + ball.flattenLift
+      const rel = Math.max(0, (oy - bottom) / span)
+      const settled = terrainHeight(x, z) - 0.02 + rel * flat + ball.flattenLift
       arr[i] = x
       arr[i + 1] = oy + (settled - oy) * t
       arr[i + 2] = z
     }
     attr.needsUpdate = true
-    ball.mesh.geometry.computeVertexNormals()
-    ball.mesh.geometry.computeBoundingSphere()
+    geometry.computeVertexNormals()
+    geometry.computeBoundingSphere()
   }
 
   function updateDying(ball, dt) {
@@ -531,7 +705,12 @@ export function createSnowballs({
       return
     }
     state.fade += dt
-    ball.mesh.material.opacity = 1 - smooth(state.fade / cfg.fadeSeconds)
+    const opacity = 1 - smooth(state.fade / cfg.fadeSeconds)
+    ball.mesh.material.opacity = opacity
+    const pieces = ball.squashPieces
+    if (pieces) {
+      for (let i = 0; i < pieces.length; i += 1) pieces[i].mesh.material.opacity = opacity
+    }
     if (state.fade >= cfg.fadeSeconds) removeBall(ball)
   }
 
@@ -606,6 +785,13 @@ export function createSnowballs({
   function removeBall(ball) {
     if (ball.body.world) physics.world.removeBody(ball.body)
     if (ball.mesh.geometry !== geometry) ball.mesh.geometry.dispose()
+    const pieces = ball.squashPieces
+    if (pieces) {
+      for (let i = 0; i < pieces.length; i += 1) {
+        pieces[i].mesh.geometry.dispose()
+        pieces[i].mesh.material.dispose()
+      }
+    }
     scene.remove(ball.mesh)
     const index = list.indexOf(ball)
     if (index >= 0) list.splice(index, 1)
@@ -643,14 +829,15 @@ export function createSnowballs({
       placeHeld()
       for (let i = 0; i < list.length; i += 1) {
         const ball = list[i]
-        if (ball.held || ball.dying) continue
-        ball.mesh.position.set(ball.body.position.x, ball.body.position.y, ball.body.position.z)
-        ball.mesh.quaternion.set(
-          ball.body.quaternion.x,
-          ball.body.quaternion.y,
-          ball.body.quaternion.z,
-          ball.body.quaternion.w,
-        )
+        if (!ball.held && !ball.dying) {
+          ball.mesh.position.set(ball.body.position.x, ball.body.position.y, ball.body.position.z)
+          ball.mesh.quaternion.set(
+            ball.body.quaternion.x,
+            ball.body.quaternion.y,
+            ball.body.quaternion.z,
+            ball.body.quaternion.w,
+          )
+        }
       }
     },
     clear() {
@@ -685,4 +872,61 @@ function pointSegmentDistance(px, py, pz, segment) {
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value))
+}
+
+function createBananaPeelGeometry() {
+  const steps = 18
+  const positions = []
+  const colors = []
+  const indices = []
+  const yellow = new THREE.Color(CONFIG.decor.banana)
+  const inner = new THREE.Color(CONFIG.decor.bananaInner)
+  const tip = new THREE.Color(CONFIG.decor.bananaTip)
+
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps
+    const theta = 0.06 + t * 1.18
+    const curl = t > 0.74 ? ((t - 0.74) / 0.26) ** 2 : 0
+    const radius = 1.06 + curl * 0.42
+    const ny = Math.cos(theta)
+    const nz = Math.sin(theta)
+    const halfW = 0.045 + Math.sin(t * Math.PI) * 0.2
+    const halfT = 0.02
+    const blend = t > 0.8 ? (t - 0.8) / 0.2 : 0
+    const ring = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ]
+    for (let k = 0; k < ring.length; k += 1) {
+      const side = ring[k][0]
+      const skin = ring[k][1]
+      const w = side * halfW
+      const lift = (w / halfW) ** 2 * 0.035
+      const radial = radius + lift + skin * halfT
+      positions.push(w, ny * radial, nz * radial)
+      const color = (skin > 0 ? yellow : inner).clone().lerp(tip, blend)
+      colors.push(color.r, color.g, color.b)
+    }
+  }
+
+  for (let i = 0; i < steps; i += 1) {
+    const a = i * 4
+    const b = (i + 1) * 4
+    for (let k = 0; k < 4; k += 1) {
+      const next = (k + 1) % 4
+      indices.push(a + k, b + k, b + next, a + k, b + next, a + next)
+    }
+  }
+  indices.push(0, 1, 2, 0, 2, 3)
+  const end = steps * 4
+  indices.push(end, end + 2, end + 1, end, end + 3, end + 2)
+
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  return geo
 }
